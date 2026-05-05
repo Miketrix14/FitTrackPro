@@ -8,6 +8,7 @@ import Appointments from './pages/admin/Appointments.jsx';
 import MyRoutine from './pages/patient/MyRoutine.jsx';
 import Progress from './pages/patient/Progress.jsx';
 import UserAppointments from './pages/patient/Appointments.jsx';
+import WeeklyPlanPage from './pages/patient/WeeklyPlanPage.jsx';
 import { useAuth } from './context/AuthContext.jsx';
 
 const ProtectedRoute = ({ roles, children }) => {
@@ -49,6 +50,7 @@ function App() {
         <Route path="routine" element={<MyRoutine />} />
         <Route path="progress" element={<Progress />} />
         <Route path="appointments" element={<UserAppointments />} />
+        <Route path="plan" element={<WeeklyPlanPage />} />
       </Route>
 
       <Route path="/" element={<Navigate to="/login" replace />} />

@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/Tabs.jsx';
 import api from '../../api/axios.js';
-import { Activity, Plus, Stethoscope, TimerReset } from 'lucide-react';
+import { Activity, Plus, Stethoscope, TimerReset, FileDown } from 'lucide-react';
 import ProgressChart from '../../components/ProgressChart.jsx';
 import CardioChart from '../../components/CardioChart.jsx';
+import WeeklyPlan from '../../components/WeeklyPlan.jsx';
 
 const WEEK_DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const defaultExercise = { day: 'Lunes', name: '', reps: '', sets: '', videoUrl: '', tips: '' };
@@ -194,6 +195,7 @@ const PatientDetails = () => {
           <TabsTrigger value="clinical">Ficha clínica</TabsTrigger>
           <TabsTrigger value="routine">Asignar rutina</TabsTrigger>
           <TabsTrigger value="progress">Progreso</TabsTrigger>
+          <TabsTrigger value="plan">Plan semanal</TabsTrigger>
         </TabsList>
 
         <TabsContent value="clinical">
@@ -443,6 +445,10 @@ const PatientDetails = () => {
               </div>
             </div>
           ) : null}
+        </TabsContent>
+
+        <TabsContent value="plan">
+          <WeeklyPlan patientId={id} />
         </TabsContent>
 
         <TabsContent value="progress">

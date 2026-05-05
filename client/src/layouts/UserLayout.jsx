@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
-import { LogOut, CalendarCheck, Activity, CalendarRange } from 'lucide-react';
+import { LogOut, CalendarCheck, Activity, CalendarRange, Sparkles } from 'lucide-react';
 
 const UserLayout = () => {
   const { logout } = useAuth();
@@ -32,7 +32,7 @@ const UserLayout = () => {
         <Outlet />
       </main>
 
-      <nav className="border-t border-white/10 bg-white/5 backdrop-blur-xl grid grid-cols-3">
+      <nav className="border-t border-white/10 bg-white/5 backdrop-blur-xl grid grid-cols-4">
         <NavLink
           to="/app/routine"
           className={({ isActive }) =>
@@ -54,6 +54,17 @@ const UserLayout = () => {
         >
           <Activity size={18} />
           <span>Progreso</span>
+        </NavLink>
+        <NavLink
+          to="/app/plan"
+          className={({ isActive }) =>
+            `flex flex-col items-center justify-center py-3 text-sm transition ${
+              isActive ? 'text-primary' : 'text-slate-300 hover:text-white'
+            }`
+          }
+        >
+          <Sparkles size={18} />
+          <span>Plan</span>
         </NavLink>
         <NavLink
           to="/app/appointments"

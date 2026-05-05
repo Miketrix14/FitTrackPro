@@ -7,6 +7,7 @@ import routineRoutes from './routes/routine.routes.js';
 import statsRoutes from './routes/stats.routes.js';
 import progressRoutes from './routes/progress.routes.js';
 import appointmentRoutes from './routes/appointment.routes.js';
+import planRoutes from './routes/plan.routes.js';
 
 const app = express();
 
@@ -21,6 +22,7 @@ app.use('/api/routines', routineRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/progress', progressRoutes);
 app.use('/api/appointments', appointmentRoutes);
+app.use('/api/plans', planRoutes);
 
 app.use((err, req, res, next) => {
   console.error('Unexpected error', err);
