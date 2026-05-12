@@ -5,10 +5,10 @@ const WeeklyPlanPage = () => {
   const { user } = useAuth();
 
   return (
-    <div className="space-y-4 fade-in">
+    <div className="space-y-4 fade-in pb-2">
       <div>
-        <p className="text-sm text-slate-500">Esta semana</p>
-        <h1 className="text-2xl font-semibold">Mi plan semanal</h1>
+        <p className="text-xs text-[#64748B]">Esta semana</p>
+        <h1 className="text-xl font-bold">Mi Plan Semanal</h1>
       </div>
       <WeeklyPlan patientId={user?.id} />
     </div>

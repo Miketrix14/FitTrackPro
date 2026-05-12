@@ -5,6 +5,7 @@ import UserLayout from './layouts/UserLayout.jsx';
 import Dashboard from './pages/admin/Dashboard.jsx';
 import PatientDetails from './pages/admin/PatientDetails.jsx';
 import Appointments from './pages/admin/Appointments.jsx';
+import Patients from './pages/admin/Patients.jsx';
 import MyRoutine from './pages/patient/MyRoutine.jsx';
 import Progress from './pages/patient/Progress.jsx';
 import UserAppointments from './pages/patient/Appointments.jsx';
@@ -13,7 +14,11 @@ import { useAuth } from './context/AuthContext.jsx';
 
 const ProtectedRoute = ({ roles, children }) => {
   const { user, loading } = useAuth();
-  if (loading) return <div className="flex items-center justify-center h-screen text-slate-600">Cargando...</div>;
+  if (loading) return (
+    <div className="flex items-center justify-center h-screen bg-[#0D1117] text-[#64748B]">
+      Cargando...
+    </div>
+  );
   if (!user) return <Navigate to="/login" replace />;
   if (roles && !roles.includes(user.role)) return <Navigate to="/login" replace />;
   return children;
@@ -34,6 +39,7 @@ function App() {
       >
         <Route index element={<Dashboard />} />
         <Route path="dashboard" element={<Dashboard />} />
+        <Route path="patients" element={<Patients />} />
         <Route path="patients/:id" element={<PatientDetails />} />
         <Route path="appointments" element={<Appointments />} />
       </Route>

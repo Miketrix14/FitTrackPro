@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/Tabs.jsx';
 import api from '../../api/axios.js';
-import { Activity, Plus, Stethoscope, TimerReset, FileDown } from 'lucide-react';
+import { ArrowLeft, Plus, Stethoscope, TimerReset } from 'lucide-react';
 import ProgressChart from '../../components/ProgressChart.jsx';
 import CardioChart from '../../components/CardioChart.jsx';
 import WeeklyPlan from '../../components/WeeklyPlan.jsx';
@@ -12,24 +12,15 @@ const defaultExercise = { day: 'Lunes', name: '', reps: '', sets: '', videoUrl: 
 
 const PatientDetails = () => {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [patient, setPatient] = useState(null);
-  const [clinical, setClinical] = useState({ weight: '', height: '', injuries: '', goals: '' });
   const [records, setRecords] = useState([]);
   const [routines, setRoutines] = useState([]);
   const [recordForm, setRecordForm] = useState({
-    weight: '',
-    height: '',
-    injuries: '',
-    goals: '',
-    consideracionesImportantes: '',
-    fechaFicha: ''
+    weight: '', height: '', injuries: '', goals: '', consideracionesImportantes: '', fechaFicha: ''
   });
   const [routineInfo, setRoutineInfo] = useState({
-    title: '',
-    restMinutes: '',
-    startDate: '',
-    endDate: '',
-    exercises: [{ ...defaultExercise }]
+    title: '', restMinutes: '', startDate: '', endDate: '', exercises: [{ ...defaultExercise }]
   });
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
@@ -42,8 +33,6 @@ const PatientDetails = () => {
     try {
       const res = await api.get(`/patients/${id}`);
       setPatient(res.data.data);
-      const cd = res.data.data.clinicalData;
-      if (cd) setClinical({ weight: cd.weight, height: cd.height, injuries: cd.injuries || '', goals: cd.goals || '' });
     } catch (err) {
       setMessage(err.response?.data?.message || 'No se pudo cargar el paciente');
     }
@@ -51,10 +40,12 @@ const PatientDetails = () => {
 
   const fetchProgress = async () => {
     try {
-      const res = await api.get(`/progress/user/${id}/summary`);
+      const [res, cardioRes] = await Promise.all([
+        api.get(`/progress/user/${id}/summary`),
+        api.get(`/progress/cardio/user/${id}/summary`)
+      ]);
       setWeekly(res.data.data.weekly || []);
       setMonthly(res.data.data.monthly || []);
-      const cardioRes = await api.get(`/progress/cardio/user/${id}/summary`);
       setCardioWeekly(cardioRes.data.data.weekly || []);
       setCardioMonthly(cardioRes.data.data.monthly || []);
     } catch (err) {
@@ -76,7 +67,7 @@ const PatientDetails = () => {
       const res = await api.get(`/patients/${id}/clinical-records`);
       setRecords(res.data.data || []);
     } catch (err) {
-      setMessage(err.response?.data?.message || 'No se pudo cargar el historial clínico');
+      setMessage(err.response?.data?.message || 'No se pudo cargar el historial');
     }
   };
 
@@ -88,24 +79,13 @@ const PatientDetails = () => {
     const today = new Date();
     const nextMonth = new Date();
     nextMonth.setDate(today.getDate() + 28);
-    setRoutineInfo((r) => ({ ...r, startDate: today.toISOString().slice(0, 10), endDate: nextMonth.toISOString().slice(0, 10) }));
+    setRoutineInfo((r) => ({
+      ...r,
+      startDate: today.toISOString().slice(0, 10),
+      endDate: nextMonth.toISOString().slice(0, 10)
+    }));
     setRecordForm((prev) => ({ ...prev, fechaFicha: today.toISOString().slice(0, 10) }));
   }, [id]);
-
-  const handleClinicalSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setMessage('');
-    try {
-      await api.put(`/patients/${id}/clinical`, clinical);
-      setMessage('Ficha clínica guardada');
-      fetchPatient();
-    } catch (err) {
-      setMessage(err.response?.data?.message || 'No se pudo guardar');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleClinicalRecordSubmit = async (e) => {
     e.preventDefault();
@@ -113,10 +93,10 @@ const PatientDetails = () => {
     setMessage('');
     try {
       await api.post(`/patients/${id}/clinical-records`, recordForm);
-      setMessage('Ficha clínica guardada');
+      setMessage('Ficha guardada correctamente');
       fetchClinicalRecords();
     } catch (err) {
-      setMessage(err.response?.data?.message || 'No se pudo guardar la ficha clínica');
+      setMessage(err.response?.data?.message || 'No se pudo guardar la ficha');
     } finally {
       setLoading(false);
     }
@@ -130,17 +110,13 @@ const PatientDetails = () => {
     });
   };
 
-  const addExercise = () => setRoutineInfo((prev) => ({ ...prev, exercises: [...prev.exercises, { ...defaultExercise }] }));
+  const addExercise = () =>
+    setRoutineInfo((prev) => ({ ...prev, exercises: [...prev.exercises, { ...defaultExercise }] }));
 
   const handleFileChange = (index, file) => {
-    if (!file) {
-      handleExerciseChange(index, 'mediaUrl', '');
-      return;
-    }
+    if (!file) { handleExerciseChange(index, 'mediaUrl', ''); return; }
     const reader = new FileReader();
-    reader.onloadend = () => {
-      handleExerciseChange(index, 'mediaUrl', reader.result);
-    };
+    reader.onloadend = () => handleExerciseChange(index, 'mediaUrl', reader.result);
     reader.readAsDataURL(file);
   };
 
@@ -155,7 +131,6 @@ const PatientDetails = () => {
         restMinutes: routineInfo.restMinutes ? Number(routineInfo.restMinutes) : undefined,
         startDate: routineInfo.startDate,
         endDate: routineInfo.endDate,
-        // Flattened exercises mapped to API schema keeps UI simple while backend groups by day.
         exercises: routineInfo.exercises.map((ex) => ({
           day: ex.day,
           name: ex.name,
@@ -167,8 +142,8 @@ const PatientDetails = () => {
         }))
       };
       await api.post('/routines', payload);
-      setMessage('Rutina asignada');
-      fetchPatient();
+      setMessage('Rutina asignada correctamente');
+      fetchRoutines();
     } catch (err) {
       setMessage(err.response?.data?.message || 'No se pudo crear la rutina');
     } finally {
@@ -176,341 +151,334 @@ const PatientDetails = () => {
     }
   };
 
-  const measurements = useMemo(() => patient?.measurements || [], [patient]);
+  const initials = patient?.name
+    ? patient.name.split(' ').slice(0, 2).map((n) => n[0]).join('').toUpperCase()
+    : '?';
 
   return (
-    <div className="space-y-6 fade-in">
-      <header className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-slate-500">Ficha del paciente</p>
-          <h1 className="text-2xl font-semibold">{patient?.name || 'Paciente'}</h1>
-          <p className="text-sm text-slate-500">{patient?.email}</p>
+    <div className="space-y-4 fade-in pb-2">
+      {/* Header */}
+      <div className="flex items-center gap-3">
+        <button
+          onClick={() => navigate(-1)}
+          className="p-2 rounded-xl bg-[#141C2B] border border-[#1E293B] text-[#94A3B8] hover:text-white transition"
+        >
+          <ArrowLeft size={18} />
+        </button>
+        <div className="h-10 w-10 bg-gradient-to-br from-primary/80 to-accent/60 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0">
+          {initials}
         </div>
-      </header>
+        <div className="min-w-0">
+          <h1 className="font-bold text-base leading-tight truncate">{patient?.name || 'Paciente'}</h1>
+          <p className="text-xs text-[#64748B] truncate">{patient?.email}</p>
+        </div>
+      </div>
 
-      {message && <p className="text-sm text-blue-600">{message}</p>}
+      {message && (
+        <p className="text-sm text-indigo-300 bg-indigo-900/20 border border-indigo-700/40 rounded-xl px-4 py-2">
+          {message}
+        </p>
+      )}
 
       <Tabs defaultValue="clinical">
         <TabsList>
-          <TabsTrigger value="clinical">Ficha clínica</TabsTrigger>
-          <TabsTrigger value="routine">Asignar rutina</TabsTrigger>
+          <TabsTrigger value="clinical">Ficha</TabsTrigger>
+          <TabsTrigger value="routine">Rutina</TabsTrigger>
           <TabsTrigger value="progress">Progreso</TabsTrigger>
-          <TabsTrigger value="plan">Plan semanal</TabsTrigger>
+          <TabsTrigger value="plan">Plan</TabsTrigger>
         </TabsList>
 
+        {/* ── Ficha clínica ── */}
         <TabsContent value="clinical">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="card p-5 hover-lift">
-              <h3 className="font-semibold mb-3">Nueva ficha clínica</h3>
-              <form className="grid grid-cols-1 md:grid-cols-2 gap-4" onSubmit={handleClinicalRecordSubmit}>
-                <div>
-                  <label className="text-sm text-slate-600">Peso (kg)</label>
+          <div className="space-y-4">
+            <div className="card p-4 space-y-3">
+              <h3 className="text-sm font-semibold flex items-center gap-2">
+                <Stethoscope size={15} className="text-primary" /> Nueva ficha clínica
+              </h3>
+              <form className="space-y-3" onSubmit={handleClinicalRecordSubmit}>
+                <div className="grid grid-cols-2 gap-3">
                   <input
                     type="number"
+                    placeholder="Peso (kg)"
                     value={recordForm.weight}
                     onChange={(e) => setRecordForm({ ...recordForm, weight: e.target.value })}
-                    className="mt-1 w-full border border-slate-200/70 bg-white/60 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none transition"
+                    className="input-dark"
                     required
                   />
-                </div>
-                <div>
-                  <label className="text-sm text-slate-600">Altura (cm)</label>
                   <input
                     type="number"
+                    placeholder="Altura (cm)"
                     value={recordForm.height}
                     onChange={(e) => setRecordForm({ ...recordForm, height: e.target.value })}
-                    className="mt-1 w-full border border-slate-200/70 bg-white/60 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none transition"
+                    className="input-dark"
                     required
                   />
                 </div>
-                <div>
-                  <label className="text-sm text-slate-600">Fecha de ficha</label>
-                  <input
-                    type="date"
-                    value={recordForm.fechaFicha}
-                    onChange={(e) => setRecordForm({ ...recordForm, fechaFicha: e.target.value })}
-                    className="mt-1 w-full border border-slate-200/70 bg-white/60 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none transition"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="text-sm text-slate-600">Objetivos</label>
-                  <textarea
-                    value={recordForm.goals}
-                    onChange={(e) => setRecordForm({ ...recordForm, goals: e.target.value })}
-                    className="mt-1 w-full border border-slate-200/70 bg-white/60 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none transition"
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="text-sm text-slate-600">Lesiones</label>
-                  <textarea
-                    value={recordForm.injuries}
-                    onChange={(e) => setRecordForm({ ...recordForm, injuries: e.target.value })}
-                    className="mt-1 w-full border border-slate-200/70 bg-white/60 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none transition"
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="text-sm text-slate-600">Consideraciones importantes</label>
-                  <textarea
-                    value={recordForm.consideracionesImportantes}
-                    onChange={(e) => setRecordForm({ ...recordForm, consideracionesImportantes: e.target.value })}
-                    className="mt-1 w-full border border-slate-200/70 bg-white/60 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none transition"
-                    rows={3}
-                  />
-                </div>
-                <button type="submit" className="btn-primary md:col-span-2 flex items-center gap-2 justify-center" disabled={loading}>
-                  <Stethoscope size={16} /> Guardar ficha
+                <input
+                  type="date"
+                  value={recordForm.fechaFicha}
+                  onChange={(e) => setRecordForm({ ...recordForm, fechaFicha: e.target.value })}
+                  className="input-dark"
+                  required
+                />
+                <textarea
+                  placeholder="Objetivos"
+                  value={recordForm.goals}
+                  onChange={(e) => setRecordForm({ ...recordForm, goals: e.target.value })}
+                  className="input-dark resize-none"
+                  rows={2}
+                />
+                <textarea
+                  placeholder="Lesiones"
+                  value={recordForm.injuries}
+                  onChange={(e) => setRecordForm({ ...recordForm, injuries: e.target.value })}
+                  className="input-dark resize-none"
+                  rows={2}
+                />
+                <textarea
+                  placeholder="Consideraciones importantes"
+                  value={recordForm.consideracionesImportantes}
+                  onChange={(e) => setRecordForm({ ...recordForm, consideracionesImportantes: e.target.value })}
+                  className="input-dark resize-none"
+                  rows={2}
+                />
+                <button type="submit" className="btn-primary w-full" disabled={loading}>
+                  {loading ? 'Guardando...' : 'Guardar ficha'}
                 </button>
               </form>
             </div>
 
-            <div className="card p-5 hover-lift">
-              <h3 className="font-semibold mb-3">Historial de fichas</h3>
-              <div className="space-y-3 max-h-[400px] overflow-y-auto">
+            <div className="card p-4">
+              <h3 className="text-sm font-semibold mb-3">Historial de fichas</h3>
+              <div className="space-y-2">
                 {records.map((rec) => (
-                  <div key={rec.id} className="border border-slate-100/70 rounded-xl p-3 bg-white/70">
-                    <div className="flex items-center justify-between">
-                      <p className="font-semibold text-slate-800">{new Date(rec.fechaFicha).toLocaleDateString()}</p>
-                      <span className="text-xs text-slate-500">Peso: {rec.weight} kg · Altura: {rec.height} cm</span>
+                  <div key={rec.id} className="bg-[#0D1117] border border-[#1E293B] rounded-xl p-3">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-semibold text-[#94A3B8]">
+                        {new Date(rec.fechaFicha).toLocaleDateString('es')}
+                      </span>
+                      <span className="text-xs text-[#64748B]">
+                        {rec.weight} kg · {rec.height} cm
+                      </span>
                     </div>
-                    {rec.injuries && <p className="text-xs text-slate-500">Lesiones: {rec.injuries}</p>}
-                    {rec.goals && <p className="text-xs text-slate-500">Objetivos: {rec.goals}</p>}
-                    {rec.consideracionesImportantes && <p className="text-xs text-slate-500">Notas: {rec.consideracionesImportantes}</p>}
+                    {rec.injuries && <p className="text-xs text-[#64748B]">Lesiones: {rec.injuries}</p>}
+                    {rec.goals && <p className="text-xs text-[#64748B]">Objetivos: {rec.goals}</p>}
+                    {rec.consideracionesImportantes && (
+                      <p className="text-xs text-[#64748B]">Notas: {rec.consideracionesImportantes}</p>
+                    )}
                   </div>
                 ))}
-                {!records.length && <p className="text-sm text-slate-500">No hay fichas previas.</p>}
+                {!records.length && (
+                  <p className="text-sm text-[#64748B] text-center py-4">Sin fichas previas</p>
+                )}
               </div>
             </div>
           </div>
         </TabsContent>
 
+        {/* ── Rutina ── */}
         <TabsContent value="routine">
-          <div className="card p-5 space-y-4 hover-lift">
-            <form className="space-y-4" onSubmit={handleRoutineSubmit}>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="md:col-span-2">
-                  <label className="text-sm text-slate-600">Título de la rutina (Volumen, Definición, Recomposición corporal)</label>
-                  <input
-                    type="text"
-                    value={routineInfo.title}
-                    onChange={(e) => setRoutineInfo({ ...routineInfo, title: e.target.value })}
-                    className="mt-1 w-full border border-slate-200/70 bg-white/60 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none transition"
-                    placeholder="Ej. Volumen"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="text-sm text-slate-600">Inicio</label>
+          <div className="space-y-4">
+            <div className="card p-4 space-y-3">
+              <h3 className="text-sm font-semibold flex items-center gap-2">
+                <TimerReset size={15} className="text-primary" /> Asignar rutina
+              </h3>
+              <form className="space-y-3" onSubmit={handleRoutineSubmit}>
+                <input
+                  type="text"
+                  placeholder="Título (Volumen, Definición...)"
+                  value={routineInfo.title}
+                  onChange={(e) => setRoutineInfo({ ...routineInfo, title: e.target.value })}
+                  className="input-dark"
+                  required
+                />
+                <div className="grid grid-cols-2 gap-3">
                   <input
                     type="date"
                     value={routineInfo.startDate}
                     onChange={(e) => setRoutineInfo({ ...routineInfo, startDate: e.target.value })}
-                    className="mt-1 w-full border border-slate-200/70 bg-white/60 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none transition"
+                    className="input-dark"
                     required
                   />
-                </div>
-                <div>
-                  <label className="text-sm text-slate-600">Fin</label>
                   <input
                     type="date"
                     value={routineInfo.endDate}
                     onChange={(e) => setRoutineInfo({ ...routineInfo, endDate: e.target.value })}
-                    className="mt-1 w-full border border-slate-200/70 bg-white/60 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none transition"
+                    className="input-dark"
                     required
                   />
                 </div>
-                <div>
-                  <label className="text-sm text-slate-600">Descanso entre sets (min)</label>
-                  <input
-                    type="number"
-                    value={routineInfo.restMinutes}
-                    onChange={(e) => setRoutineInfo({ ...routineInfo, restMinutes: e.target.value })}
-                    className="mt-1 w-full border border-slate-200/70 bg-white/60 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none transition"
-                    placeholder="Ej. 2"
-                  />
-                </div>
-              </div>
+                <input
+                  type="number"
+                  placeholder="Descanso entre sets (min)"
+                  value={routineInfo.restMinutes}
+                  onChange={(e) => setRoutineInfo({ ...routineInfo, restMinutes: e.target.value })}
+                  className="input-dark"
+                />
 
-              <div className="space-y-3">
-                {routineInfo.exercises.map((ex, idx) => (
-                  <div key={idx} className="border border-slate-100/70 rounded-xl p-3 grid grid-cols-1 md:grid-cols-7 gap-2 bg-white/60">
-                    <select
-                      value={ex.day}
-                      onChange={(e) => handleExerciseChange(idx, 'day', e.target.value)}
-                      className="border border-slate-200/70 rounded-lg px-3 py-2.5 bg-white/80"
-                    >
-                      {WEEK_DAYS.map((day) => (
-                        <option key={day} value={day}>
-                          {day}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      type="text"
-                      type="text"
-                      placeholder="Ejercicio"
-                      value={ex.name}
-                      onChange={(e) => handleExerciseChange(idx, 'name', e.target.value)}
-                      className="border border-slate-200/70 rounded-lg px-3 py-2.5 bg-white/80"
-                      required
-                    />
-                    <input
-                      type="text"
-                      placeholder="Reps"
-                      value={ex.reps}
-                      onChange={(e) => handleExerciseChange(idx, 'reps', e.target.value)}
-                      className="border border-slate-200/70 rounded-lg px-3 py-2.5 bg-white/80"
-                      required
-                    />
-                    <input
-                      type="number"
-                      placeholder="Series"
-                      value={ex.sets}
-                      onChange={(e) => handleExerciseChange(idx, 'sets', e.target.value)}
-                      className="border border-slate-200/70 rounded-lg px-3 py-2.5 bg-white/80"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Video URL"
-                      value={ex.videoUrl}
-                      onChange={(e) => handleExerciseChange(idx, 'videoUrl', e.target.value)}
-                      className="border border-slate-200/70 rounded-lg px-3 py-2.5 bg-white/80"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Tips"
-                      value={ex.tips}
-                      onChange={(e) => handleExerciseChange(idx, 'tips', e.target.value)}
-                      className="border border-slate-200/70 rounded-lg px-3 py-2.5 bg-white/80"
-                    />
-                    <div className="flex items-center gap-2">
-                      <label className="text-xs text-slate-500">Media</label>
-                      <input
-                        type="file"
-                        accept="image/*,video/*"
-                        onChange={(e) => handleFileChange(idx, e.target.files?.[0])}
-                        className="text-xs"
-                      />
-                    </div>
-                  </div>
-                ))}
-                <button type="button" onClick={addExercise} className="text-primary text-sm flex items-center gap-2 hover:underline">
-                  <Plus size={16} /> Agregar ejercicio
-                </button>
-              </div>
-
-              <button type="submit" className="btn-primary w-full flex items-center gap-2 justify-center" disabled={loading}>
-                <TimerReset size={16} /> Asignar rutina
-              </button>
-            </form>
-          </div>
-          {routines.length ? (
-            <div className="card p-4 space-y-3 hover-lift">
-              <h3 className="font-semibold text-slate-800">Rutinas asignadas</h3>
-              <div className="space-y-3">
-                {routines.map((r) => (
-                  <div key={r.id} className="border border-slate-100/70 rounded-xl p-3 bg-white/70">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="font-semibold">{r.title || 'Rutina'}</p>
-                        <p className="text-xs text-slate-500">
-                          {new Date(r.startDate).toLocaleDateString()} - {new Date(r.endDate).toLocaleDateString()}
-                        </p>
+                <div className="space-y-2">
+                  {routineInfo.exercises.map((ex, idx) => (
+                    <div key={idx} className="bg-[#0D1117] border border-[#1E293B] rounded-xl p-3 space-y-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        <select
+                          value={ex.day}
+                          onChange={(e) => handleExerciseChange(idx, 'day', e.target.value)}
+                          className="input-dark text-sm"
+                        >
+                          {WEEK_DAYS.map((d) => <option key={d} value={d}>{d}</option>)}
+                        </select>
+                        <input
+                          type="text"
+                          placeholder="Ejercicio"
+                          value={ex.name}
+                          onChange={(e) => handleExerciseChange(idx, 'name', e.target.value)}
+                          className="input-dark text-sm"
+                          required
+                        />
+                        <input
+                          type="text"
+                          placeholder="Reps"
+                          value={ex.reps}
+                          onChange={(e) => handleExerciseChange(idx, 'reps', e.target.value)}
+                          className="input-dark text-sm"
+                          required
+                        />
+                        <input
+                          type="number"
+                          placeholder="Series"
+                          value={ex.sets}
+                          onChange={(e) => handleExerciseChange(idx, 'sets', e.target.value)}
+                          className="input-dark text-sm"
+                        />
                       </div>
-                      {r.restMinutes ? <span className="text-xs text-slate-500">Descanso: {r.restMinutes} min</span> : null}
+                      <input
+                        type="text"
+                        placeholder="Video URL"
+                        value={ex.videoUrl}
+                        onChange={(e) => handleExerciseChange(idx, 'videoUrl', e.target.value)}
+                        className="input-dark text-sm"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Tips"
+                        value={ex.tips}
+                        onChange={(e) => handleExerciseChange(idx, 'tips', e.target.value)}
+                        className="input-dark text-sm"
+                      />
+                      <div>
+                        <label className="text-xs text-[#64748B] mb-1 block">Media</label>
+                        <input
+                          type="file"
+                          accept="image/*,video/*"
+                          onChange={(e) => handleFileChange(idx, e.target.files?.[0])}
+                          className="text-xs text-[#94A3B8]"
+                        />
+                      </div>
                     </div>
-                    <div className="mt-2 space-y-2">
-                      {Object.entries(
-                        r.exercises.reduce((acc, ex) => {
-                          acc[ex.day] = acc[ex.day] ? [...acc[ex.day], ex] : [ex];
-                          return acc;
-                        }, {})
-                      ).map(([day, exs]) => (
-                        <div key={day} className="border border-slate-100 rounded-lg p-2">
-                          <p className="text-sm font-semibold text-slate-700">{day}</p>
-                          <ul className="text-xs text-slate-600 list-disc pl-4 space-y-1">
-                            {exs.map((ex) => (
-                              <li key={ex.id}>
-                                {ex.dayTitle ? `${ex.dayTitle} — ` : ''}{ex.name} - Reps: {ex.reps}
-                                {ex.sets ? ` · Series: ${ex.sets}` : ''}
-                                {ex.tips ? ` · ${ex.tips}` : ''}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ))}
+                  ))}
+                  <button
+                    type="button"
+                    onClick={addExercise}
+                    className="flex items-center gap-1.5 text-primary text-sm hover:underline"
+                  >
+                    <Plus size={14} /> Agregar ejercicio
+                  </button>
+                </div>
+
+                <button type="submit" className="btn-primary w-full" disabled={loading}>
+                  {loading ? 'Asignando...' : 'Asignar rutina'}
+                </button>
+              </form>
+            </div>
+
+            {routines.length > 0 && (
+              <div className="card p-4 space-y-3">
+                <h3 className="text-sm font-semibold">Rutinas asignadas</h3>
+                {routines.map((r) => (
+                  <div key={r.id} className="bg-[#0D1117] border border-[#1E293B] rounded-xl p-3">
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="font-semibold text-sm">{r.title || 'Rutina'}</p>
+                      {r.restMinutes && (
+                        <span className="text-xs text-[#64748B]">{r.restMinutes} min descanso</span>
+                      )}
                     </div>
+                    <p className="text-xs text-[#64748B] mb-2">
+                      {new Date(r.startDate).toLocaleDateString('es')} –{' '}
+                      {new Date(r.endDate).toLocaleDateString('es')}
+                    </p>
+                    {Object.entries(
+                      r.exercises.reduce((acc, ex) => {
+                        acc[ex.day] = acc[ex.day] ? [...acc[ex.day], ex] : [ex];
+                        return acc;
+                      }, {})
+                    ).map(([day, exs]) => (
+                      <div key={day} className="mb-2 last:mb-0">
+                        <p className="text-xs font-semibold text-[#94A3B8] uppercase tracking-wider mb-1">
+                          {day}
+                        </p>
+                        <ul className="text-xs text-[#64748B] space-y-0.5 pl-3">
+                          {exs.map((ex) => (
+                            <li key={ex.id}>
+                              {ex.name} · {ex.reps}
+                              {ex.sets ? ` · ${ex.sets} series` : ''}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
                   </div>
                 ))}
               </div>
-            </div>
-          ) : null}
+            )}
+          </div>
         </TabsContent>
 
+        {/* ── Plan semanal ── */}
         <TabsContent value="plan">
           <WeeklyPlan patientId={id} />
         </TabsContent>
 
+        {/* ── Progreso ── */}
         <TabsContent value="progress">
-          <div className="card p-5 space-y-3 hover-lift">
-            {/* Progreso de fuerza */}
-            <div className="space-y-3">
-              <h4 className="font-semibold text-slate-800">Progreso de pesos y repeticiones</h4>
-              {[{ label: 'Semanal', data: weekly, key: 'strengthWeek' }, { label: 'Mensual', data: monthly, key: 'strengthMonth' }].map(
-                (section) => (
-                  <details key={section.key} className="border border-slate-100/70 rounded-xl p-3 bg-white/70">
-                    <summary className="flex items-center justify-between cursor-pointer">
-                      <p className="text-sm text-slate-500">{section.label}</p>
-                      <span className="text-primary text-xs">Ver/Ocultar</span>
-                    </summary>
-                    <div className="mt-2">
-                      {section.data.length ? (
-                        section.data.map((ex) => (
-                          <div key={ex.exerciseId} className="mb-4 last:mb-0">
-                            <div className="flex items-center justify-between">
-                              <p className="font-semibold text-slate-800">{ex.exerciseName}</p>
-                              <span className="text-xs text-slate-500">{ex.logs.length} registros</span>
-                            </div>
-                            <ProgressChart data={ex.logs} />
-                          </div>
-                        ))
-                      ) : (
-                        <p className="text-xs text-slate-500">Sin datos.</p>
-                      )}
-                    </div>
-                  </details>
-                )
-              )}
+          <div className="space-y-4">
+            <div className="card p-4 space-y-3">
+              <h3 className="text-sm font-semibold">Fuerza — Semanal</h3>
+              {weekly.length ? weekly.map((ex) => (
+                <div key={ex.exerciseId}>
+                  <p className="text-xs font-semibold text-[#94A3B8] mb-1">{ex.exerciseName}</p>
+                  <ProgressChart data={ex.logs} />
+                </div>
+              )) : <p className="text-xs text-[#64748B]">Sin datos.</p>}
             </div>
 
-            {/* Progreso cardio */}
-            <div className="space-y-3">
-              <h4 className="font-semibold text-slate-800">Progreso cardiovascular</h4>
-              {[{ label: 'Semanal', data: cardioWeekly, key: 'cardioWeek' }, { label: 'Mensual', data: cardioMonthly, key: 'cardioMonth' }].map(
-                (section) => (
-                  <details key={section.key} className="border border-slate-100/70 rounded-xl p-3 bg-white/70">
-                    <summary className="flex items-center justify-between cursor-pointer">
-                      <p className="text-sm text-slate-500">{section.label}</p>
-                      <span className="text-primary text-xs">Ver/Ocultar</span>
-                    </summary>
-                    <div className="mt-2">
-                      {section.data.length ? (
-                        section.data.map((c) => (
-                          <div key={c.type} className="mb-4 last:mb-0">
-                            <div className="flex items-center justify-between">
-                              <p className="font-semibold text-slate-800 capitalize">{c.type}</p>
-                              <span className="text-xs text-slate-500">{c.logs.length} registros</span>
-                            </div>
-                            <CardioChart data={c.logs} />
-                          </div>
-                        ))
-                      ) : (
-                        <p className="text-xs text-slate-500">Sin datos.</p>
-                      )}
-                    </div>
-                  </details>
-                )
-              )}
+            <div className="card p-4 space-y-3">
+              <h3 className="text-sm font-semibold">Fuerza — Mensual</h3>
+              {monthly.length ? monthly.map((ex) => (
+                <div key={ex.exerciseId}>
+                  <p className="text-xs font-semibold text-[#94A3B8] mb-1">{ex.exerciseName}</p>
+                  <ProgressChart data={ex.logs} />
+                </div>
+              )) : <p className="text-xs text-[#64748B]">Sin datos.</p>}
+            </div>
+
+            <div className="card p-4 space-y-3">
+              <h3 className="text-sm font-semibold">Cardio — Semanal</h3>
+              {cardioWeekly.length ? cardioWeekly.map((c) => (
+                <div key={c.type}>
+                  <p className="text-xs font-semibold text-[#94A3B8] mb-1 capitalize">{c.type}</p>
+                  <CardioChart data={c.logs} />
+                </div>
+              )) : <p className="text-xs text-[#64748B]">Sin datos.</p>}
+            </div>
+
+            <div className="card p-4 space-y-3">
+              <h3 className="text-sm font-semibold">Cardio — Mensual</h3>
+              {cardioMonthly.length ? cardioMonthly.map((c) => (
+                <div key={c.type}>
+                  <p className="text-xs font-semibold text-[#94A3B8] mb-1 capitalize">{c.type}</p>
+                  <CardioChart data={c.logs} />
+                </div>
+              )) : <p className="text-xs text-[#64748B]">Sin datos.</p>}
             </div>
           </div>
         </TabsContent>

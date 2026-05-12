@@ -1,7 +1,20 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Users, PlusCircle, Activity, X, Trash2, Edit3 } from 'lucide-react';
+import { PlusCircle, X, Trash2, Edit3, ChevronRight, Users, Dumbbell } from 'lucide-react';
 import api from '../../api/axios.js';
+
+const initForm = { name: '', email: '', password: '', weight: '', height: '', birthDate: '' };
+
+const Avatar = ({ name }) => {
+  const initials = name
+    ? name.split(' ').slice(0, 2).map((n) => n[0]).join('').toUpperCase()
+    : '?';
+  return (
+    <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary/80 to-accent/60 flex items-center justify-center text-xs font-bold text-white shrink-0">
+      {initials}
+    </div>
+  );
+};
 
 const Dashboard = () => {
   const [patients, setPatients] = useState([]);
@@ -9,7 +22,7 @@ const Dashboard = () => {
   const [error, setError] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ name: '', email: '', password: '', weight: '', height: '', birthDate: '' });
+  const [form, setForm] = useState(initForm);
   const [generatedPwd, setGeneratedPwd] = useState('');
   const [selectedPatient, setSelectedPatient] = useState(null);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
@@ -27,11 +40,32 @@ const Dashboard = () => {
     }
   };
 
-  useEffect(() => {
-    fetchData();
-  }, []);
+  useEffect(() => { fetchData(); }, []);
 
-  const handleCreate = async (e) => {
+  const openCreate = () => {
+    setSelectedPatient(null);
+    setForm(initForm);
+    setGeneratedPwd('');
+    setError('');
+    setShowModal(true);
+  };
+
+  const openEdit = (p) => {
+    setSelectedPatient(p);
+    setForm({
+      name: p.name,
+      email: p.email,
+      password: '',
+      weight: p?.clinicalData?.weight || '',
+      height: p?.clinicalData?.height || '',
+      birthDate: p.birthDate ? new Date(p.birthDate).toISOString().slice(0, 10) : ''
+    });
+    setGeneratedPwd('');
+    setError('');
+    setShowModal(true);
+  };
+
+  const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
     setError('');
@@ -42,7 +76,10 @@ const Dashboard = () => {
         name: form.name,
         password: form.password || undefined,
         birthDate: form.birthDate || undefined,
-        clinicalData: form.weight || form.height ? { weight: Number(form.weight || 0), height: Number(form.height || 0) } : undefined
+        clinicalData:
+          form.weight || form.height
+            ? { weight: Number(form.weight || 0), height: Number(form.height || 0) }
+            : undefined
       };
       if (selectedPatient) {
         await api.put(`/patients/${selectedPatient.id}`, payload);
@@ -50,181 +87,190 @@ const Dashboard = () => {
         const res = await api.post('/patients', payload);
         setGeneratedPwd(res.data.data.generatedPassword || '');
       }
-      setForm({ name: '', email: '', password: '', weight: '', height: '', birthDate: '' });
-      setSelectedPatient(null);
       setShowModal(false);
       fetchData();
     } catch (err) {
-      setError(err.response?.data?.message || 'No se pudo crear el paciente');
+      setError(err.response?.data?.message || 'No se pudo guardar');
     } finally {
       setSaving(false);
     }
   };
 
-  return (
-    <div className="space-y-6 fade-in">
-      <header className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-slate-500">Panel de control</p>
-          <h1 className="text-2xl font-semibold">Pacientes</h1>
-        </div>
-        <button onClick={() => setShowModal(true)} className="btn-primary flex items-center gap-2 text-sm hover-lift">
-          <PlusCircle size={16} /> Nuevo paciente
-        </button>
-      </header>
+  const handleDelete = async () => {
+    try {
+      await api.delete(`/patients/${selectedPatient.id}`);
+      fetchData();
+      setShowConfirmDelete(false);
+    } catch (err) {
+      setError(err.response?.data?.message || 'No se pudo eliminar');
+    }
+  };
 
+  return (
+    <div className="space-y-5 fade-in pb-2">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-xs text-[#64748B]">Panel de control</p>
+          <h1 className="text-xl font-bold">Dashboard</h1>
+        </div>
+        <button
+          onClick={openCreate}
+          className="flex items-center gap-1.5 bg-primary text-white text-xs font-semibold px-3 py-2 rounded-xl shadow-lg shadow-primary/30 hover:opacity-90 transition"
+        >
+          <PlusCircle size={14} /> Nuevo
+        </button>
+      </div>
+
+      {/* Stats */}
       {stats && (
-        <div id="stats" className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="card p-4 hover-lift">
-            <p className="text-sm text-slate-500">Pacientes activos</p>
-            <p className="text-2xl font-semibold">{stats.patients}</p>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="card p-4">
+            <div className="flex items-center gap-2 mb-1">
+              <Users size={16} className="text-primary" />
+              <span className="text-[11px] text-[#64748B] uppercase tracking-wider">Pacientes</span>
+            </div>
+            <p className="text-3xl font-bold">{stats.patients}</p>
           </div>
-          <div className="card p-4 hover-lift">
-            <p className="text-sm text-slate-500">Rutinas creadas</p>
-            <p className="text-2xl font-semibold">{stats.routines}</p>
+          <div className="card p-4">
+            <div className="flex items-center gap-2 mb-1">
+              <Dumbbell size={16} className="text-accent" />
+              <span className="text-[11px] text-[#64748B] uppercase tracking-wider">Rutinas</span>
+            </div>
+            <p className="text-3xl font-bold">{stats.routines}</p>
           </div>
         </div>
       )}
 
-      {error && <p className="text-sm text-red-500">{error}</p>}
-      {generatedPwd && (
-        <p className="text-sm text-blue-600">
-          Paciente creado. Contraseña temporal: <span className="font-semibold">{generatedPwd}</span>
+      {error && (
+        <p className="text-sm text-red-400 bg-red-900/20 border border-red-800/40 rounded-xl px-4 py-2">
+          {error}
         </p>
       )}
-
-      <div className="card p-4 hover-lift">
-        <div className="flex items-center gap-2 mb-4">
-          <Users className="text-primary" />
-          <h2 className="font-semibold">Listado de pacientes</h2>
+      {generatedPwd && (
+        <div className="bg-indigo-900/30 border border-indigo-700/50 rounded-xl px-4 py-3">
+          <p className="text-xs text-indigo-300">Paciente creado. Contraseña temporal:</p>
+          <p className="font-bold text-indigo-200 mt-0.5">{generatedPwd}</p>
         </div>
-        <div className="divide-y divide-slate-100/70">
-          {patients.map((p) => (
-            <div key={p.id} className="py-3 flex items-center justify-between hover:bg-slate-50 px-2 rounded-lg transition">
-              <Link to={`/admin/patients/${p.id}`} className="flex-1">
-                <div>
-                  <p className="font-medium">{p.name}</p>
-                  <p className="text-sm text-slate-500">{p.email}</p>
-                </div>
+      )}
+
+      {/* Patient list preview */}
+      <div className="card">
+        <div className="px-4 pt-4 pb-2 flex items-center justify-between">
+          <h2 className="text-sm font-semibold">Pacientes recientes</h2>
+          <Link to="/admin/patients" className="text-[11px] text-primary font-medium hover:underline">
+            Ver todos →
+          </Link>
+        </div>
+        <div className="divide-y divide-[#1E293B]">
+          {patients.slice(0, 5).map((p) => (
+            <div key={p.id} className="flex items-center gap-3 px-4 py-3">
+              <Avatar name={p.name} />
+              <Link to={`/admin/patients/${p.id}`} className="flex-1 min-w-0">
+                <p className="font-medium text-sm truncate">{p.name}</p>
+                <p className="text-xs text-[#64748B] truncate">{p.email}</p>
               </Link>
-              <div className="flex items-center gap-3 text-sm text-slate-500">
-                <Link to={`/admin/patients/${p.id}`} className="hover:text-primary flex items-center gap-1">
-                  <Activity size={16} /> Ver
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => openEdit(p)}
+                  className="p-1.5 rounded-lg text-[#64748B] hover:text-primary hover:bg-[#1E293B] transition"
+                >
+                  <Edit3 size={14} />
+                </button>
+                <button
+                  onClick={() => { setSelectedPatient(p); setShowConfirmDelete(true); }}
+                  className="p-1.5 rounded-lg text-[#64748B] hover:text-red-400 hover:bg-[#1E293B] transition"
+                >
+                  <Trash2 size={14} />
+                </button>
+                <Link
+                  to={`/admin/patients/${p.id}`}
+                  className="p-1.5 rounded-lg text-[#64748B] hover:text-primary hover:bg-[#1E293B] transition"
+                >
+                  <ChevronRight size={14} />
                 </Link>
-                <button
-                  onClick={() => {
-                    setSelectedPatient(p);
-                    setShowModal(true);
-                    setForm({
-                      name: p.name,
-                      email: p.email,
-                      password: '',
-                      weight: p?.clinicalData?.weight || '',
-                      height: p?.clinicalData?.height || '',
-                      birthDate: p.birthDate ? new Date(p.birthDate).toISOString().slice(0, 10) : ''
-                    });
-                  }}
-                  className="hover:text-primary flex items-center gap-1"
-                >
-                  <Edit3 size={16} /> Editar
-                </button>
-                <button
-                  onClick={() => {
-                    setSelectedPatient(p);
-                    setShowConfirmDelete(true);
-                  }}
-                  className="text-red-500 hover:text-red-600 flex items-center gap-1"
-                >
-                  <Trash2 size={16} /> Borrar
-                </button>
               </div>
             </div>
           ))}
-          {!patients.length && <p className="text-sm text-slate-500 py-2">Sin pacientes registrados.</p>}
+          {!patients.length && (
+            <p className="px-4 py-6 text-sm text-[#64748B] text-center">Sin pacientes registrados.</p>
+          )}
         </div>
       </div>
 
+      {/* Create/Edit Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50">
-          <div className="card w-full max-w-lg p-6 relative">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-end justify-center z-50 px-4 pb-4">
+          <div className="card w-full max-w-sm p-5 relative">
             <button
               onClick={() => setShowModal(false)}
-              className="absolute top-3 right-3 text-slate-400 hover:text-slate-600"
+              className="absolute top-4 right-4 text-[#64748B] hover:text-[#F8FAFC]"
             >
               <X size={18} />
             </button>
-            <h3 className="text-lg font-semibold mb-4">{selectedPatient ? 'Editar paciente' : 'Nuevo paciente'}</h3>
-            <form className="space-y-3" onSubmit={handleCreate}>
+            <h3 className="text-base font-semibold mb-4">
+              {selectedPatient ? 'Editar paciente' : 'Nuevo paciente'}
+            </h3>
+            <form className="space-y-3" onSubmit={handleSave}>
+              <input
+                type="text"
+                placeholder="Nombre completo"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                className="input-dark"
+                required
+              />
+              <input
+                type="email"
+                placeholder="Email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                className="input-dark"
+                required
+              />
+              <input
+                type="date"
+                value={form.birthDate}
+                onChange={(e) => setForm({ ...form, birthDate: e.target.value })}
+                className="input-dark"
+                required
+              />
+              <input
+                type="text"
+                placeholder="Contraseña (vacío = auto-generada)"
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                className="input-dark"
+              />
               <div className="grid grid-cols-2 gap-3">
-                <div className="col-span-2">
-                  <label className="text-sm text-slate-600">Nombre</label>
-                  <input
-                    type="text"
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    className="mt-1 w-full border border-slate-200/70 bg-white/60 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none transition"
-                    required
-                  />
-                </div>
-                <div className="col-span-2">
-                  <label className="text-sm text-slate-600">Email</label>
-                  <input
-                    type="email"
-                    value={form.email}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    className="mt-1 w-full border border-slate-200/70 bg-white/60 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none transition"
-                    required
-                  />
-                </div>
-                <div className="col-span-2">
-                  <label className="text-sm text-slate-600">Fecha de nacimiento</label>
-                  <input
-                    type="date"
-                    value={form.birthDate}
-                    onChange={(e) => setForm({ ...form, birthDate: e.target.value })}
-                    className="mt-1 w-full border border-slate-200/70 bg-white/60 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none transition"
-                    required
-                  />
-                </div>
-                <div className="col-span-2">
-                  <label className="text-sm text-slate-600">Contraseña (opcional, se generará una si se deja vacío)</label>
-                  <input
-                    type="text"
-                    value={form.password}
-                    onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    className="mt-1 w-full border border-slate-200/70 bg-white/60 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none transition"
-                    placeholder="Se generará una contraseña temporal si se deja vacío"
-                  />
-                </div>
-                <div>
-                  <label className="text-sm text-slate-600">Peso (kg) opcional</label>
-                  <input
-                    type="number"
-                    value={form.weight}
-                    onChange={(e) => setForm({ ...form, weight: e.target.value })}
-                    className="mt-1 w-full border border-slate-200/70 bg-white/60 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none transition"
-                  />
-                </div>
-                <div>
-                  <label className="text-sm text-slate-600">Altura (cm) opcional</label>
-                  <input
-                    type="number"
-                    value={form.height}
-                    onChange={(e) => setForm({ ...form, height: e.target.value })}
-                    className="mt-1 w-full border border-slate-200/70 bg-white/60 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none transition"
-                  />
-                </div>
+                <input
+                  type="number"
+                  placeholder="Peso (kg)"
+                  value={form.weight}
+                  onChange={(e) => setForm({ ...form, weight: e.target.value })}
+                  className="input-dark"
+                />
+                <input
+                  type="number"
+                  placeholder="Altura (cm)"
+                  value={form.height}
+                  onChange={(e) => setForm({ ...form, height: e.target.value })}
+                  className="input-dark"
+                />
               </div>
-              <div className="flex items-center justify-end gap-2 pt-2">
+              {error && <p className="text-sm text-red-400">{error}</p>}
+              <div className="flex gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 transition"
+                  className="btn-ghost flex-1 border border-[#1E293B]"
                 >
                   Cancelar
                 </button>
-                <button type="submit" className="btn-primary" disabled={saving}>
-                  {saving ? (selectedPatient ? 'Actualizando...' : 'Creando...') : selectedPatient ? 'Actualizar' : 'Crear paciente'}
+                <button type="submit" className="btn-primary flex-1" disabled={saving}>
+                  {saving
+                    ? selectedPatient ? 'Actualizando...' : 'Creando...'
+                    : selectedPatient ? 'Actualizar' : 'Crear'}
                 </button>
               </div>
             </form>
@@ -232,31 +278,24 @@ const Dashboard = () => {
         </div>
       )}
 
+      {/* Confirm Delete */}
       {showConfirmDelete && selectedPatient && (
-        <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50">
-          <div className="card w-full max-w-sm p-6">
-            <h3 className="text-lg font-semibold mb-2">Eliminar paciente</h3>
-            <p className="text-sm text-slate-600 mb-4">
-              ¿Seguro que deseas eliminar a {selectedPatient.name}? Esta acción es irreversible.
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 px-4">
+          <div className="card w-full max-w-sm p-5">
+            <h3 className="font-semibold mb-2">Eliminar paciente</h3>
+            <p className="text-sm text-[#94A3B8] mb-4">
+              ¿Eliminar a <span className="text-white font-medium">{selectedPatient.name}</span>? Esta acción es irreversible.
             </p>
-            <div className="flex justify-end gap-2">
+            <div className="flex gap-2">
               <button
                 onClick={() => setShowConfirmDelete(false)}
-                className="px-4 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 transition"
+                className="btn-ghost flex-1 border border-[#1E293B]"
               >
                 Cancelar
               </button>
               <button
-                onClick={async () => {
-                  try {
-                    await api.delete(`/patients/${selectedPatient.id}`);
-                    fetchData();
-                    setShowConfirmDelete(false);
-                  } catch (err) {
-                    setError(err.response?.data?.message || 'No se pudo eliminar');
-                  }
-                }}
-                className="px-4 py-2 rounded-lg bg-red-500 text-white hover:bg-red-600 transition"
+                onClick={handleDelete}
+                className="flex-1 bg-red-600 text-white rounded-xl py-3 text-sm font-semibold hover:bg-red-500 transition"
               >
                 Eliminar
               </button>

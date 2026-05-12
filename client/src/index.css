@@ -2,39 +2,71 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Inter:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap');
 
 body {
-  font-family: 'Poppins', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background: radial-gradient(circle at 10% 20%, rgba(99, 102, 241, 0.06), transparent 25%),
-    radial-gradient(circle at 80% 0%, rgba(34, 211, 238, 0.05), transparent 28%),
-    #f8fafc;
-  color: #0f172a;
+  font-family: 'Poppins', 'Inter', system-ui, sans-serif;
+  background: #0D1117;
+  color: #F8FAFC;
+  -webkit-font-smoothing: antialiased;
 }
 
-.btn-primary {
-  @apply bg-gradient-to-r from-primary to-accent text-white px-4 py-2 rounded-lg shadow-md transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5;
+/* ---- Layout helpers ---- */
+.app-shell {
+  @apply max-w-md mx-auto h-screen flex flex-col overflow-hidden bg-[#0D1117] relative;
 }
 
+/* ---- Cards ---- */
 .card {
-  @apply bg-white/80 backdrop-blur-xl rounded-2xl shadow-lg border border-slate-100/70;
+  @apply bg-[#141C2B] rounded-2xl border border-[#1E293B];
+}
+.card-sm {
+  @apply bg-[#141C2B] rounded-xl border border-[#1E293B];
 }
 
+/* ---- Inputs ---- */
+.input-dark {
+  @apply w-full bg-[#0D1117] border border-[#1E293B] rounded-xl px-4 py-3
+         text-[#F8FAFC] placeholder:text-[#475569]
+         focus:outline-none focus:border-primary transition;
+}
+
+/* ---- Buttons ---- */
+.btn-primary {
+  @apply bg-primary text-white px-5 py-3 rounded-xl font-semibold
+         transition-all hover:opacity-90 active:scale-95 disabled:opacity-50;
+}
+.btn-ghost {
+  @apply text-[#94A3B8] text-sm px-3 py-1.5 rounded-lg
+         hover:bg-[#1E293B] transition;
+}
+
+/* ---- Badges ---- */
+.badge-green  { @apply bg-[#1A3A2A] text-[#22C55E] text-[11px] font-semibold px-3 py-0.5 rounded-full; }
+.badge-amber  { @apply bg-amber-900/30 text-amber-400 text-[11px] font-semibold px-3 py-0.5 rounded-full; }
+.badge-red    { @apply bg-red-900/30  text-red-400  text-[11px] font-semibold px-3 py-0.5 rounded-full; }
+.badge-blue   { @apply bg-indigo-900/40 text-indigo-300 text-[11px] font-semibold px-3 py-0.5 rounded-full; }
+
+/* ---- Tabs ---- */
+.tab-bar { @apply flex border-b border-[#1E293B] bg-[#141C2B]; }
+.tab-item {
+  @apply flex-1 text-center py-3 text-xs font-medium text-[#64748B]
+         transition border-b-2 border-transparent;
+}
+.tab-item.active {
+  @apply text-primary border-primary font-semibold;
+}
+
+/* ---- Animations ---- */
 .fade-in {
-  @apply animate-[fadeIn_0.35s_ease-out];
+  @apply animate-[fadeIn_0.3s_ease-out];
 }
-
-.hover-lift {
-  @apply transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-xl;
-}
-
 @keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
+
+/* ---- Scrollbars ---- */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #1E293B; border-radius: 4px; }

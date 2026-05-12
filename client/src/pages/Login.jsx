@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Dumbbell } from 'lucide-react';
+import { Mail, Lock, Dumbbell } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const Login = () => {
@@ -27,44 +27,66 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 relative overflow-hidden">
-      <div className="absolute inset-0 opacity-50 bg-[radial-gradient(circle_at_20%_20%,rgba(99,102,241,0.18),transparent_35%),radial-gradient(circle_at_80%_0%,rgba(34,211,238,0.2),transparent_30%)]" />
-      <div className="card w-full max-w-md p-8 relative fade-in hover-lift">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="h-11 w-11 bg-gradient-to-br from-primary to-accent text-white flex items-center justify-center rounded-2xl shadow-lg shadow-primary/20">
-            <Dumbbell />
-          </div>
-          <div>
-            <p className="text-xs uppercase tracking-[0.2em] text-slate-400">Bienvenido</p>
-            <h1 className="text-2xl font-semibold text-slate-900">FitTrack Pro</h1>
-          </div>
+    <div className="min-h-screen bg-[#0D1117] flex flex-col items-center justify-center px-6">
+      {/* Logo */}
+      <div className="flex flex-col items-center mb-10">
+        <div className="h-20 w-20 bg-gradient-to-br from-primary to-accent rounded-3xl flex items-center justify-center shadow-2xl shadow-primary/40 mb-4">
+          <Dumbbell size={36} className="text-white" />
         </div>
-        <form className="space-y-4" onSubmit={handleSubmit}>
-          <div className="space-y-1">
-            <label className="text-sm text-slate-600">Email</label>
+        <h1 className="text-3xl font-bold text-white tracking-tight">FitTrack Pro</h1>
+        <p className="text-sm text-[#64748B] mt-1">Tu entrenamiento, tu progreso</p>
+      </div>
+
+      {/* Form */}
+      <div className="w-full max-w-sm space-y-4">
+        <div>
+          <label className="text-[11px] font-semibold text-[#94A3B8] uppercase tracking-widest">
+            Email
+          </label>
+          <div className="relative mt-1.5">
+            <Mail size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#475569]" />
             <input
               type="email"
-              className="mt-1 w-full border border-slate-200/70 bg-white/60 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none transition"
+              className="input-dark pl-10"
+              placeholder="tu@email.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
             />
           </div>
-          <div className="space-y-1">
-            <label className="text-sm text-slate-600">Contraseña</label>
+        </div>
+
+        <div>
+          <label className="text-[11px] font-semibold text-[#94A3B8] uppercase tracking-widest">
+            Contraseña
+          </label>
+          <div className="relative mt-1.5">
+            <Lock size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#475569]" />
             <input
               type="password"
-              className="mt-1 w-full border border-slate-200/70 bg-white/60 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none transition"
+              className="input-dark pl-10"
+              placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
             />
           </div>
-          {error && <p className="text-sm text-red-500">{error}</p>}
-          <button type="submit" className="btn-primary w-full h-11 font-semibold" disabled={loading}>
-            {loading ? 'Ingresando...' : 'Ingresar'}
-          </button>
-        </form>
+        </div>
+
+        {error && (
+          <p className="text-sm text-red-400 bg-red-900/20 border border-red-800/40 rounded-xl px-4 py-2.5">
+            {error}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          onClick={handleSubmit}
+          className="btn-primary w-full mt-2"
+          disabled={loading}
+        >
+          {loading ? 'Ingresando...' : 'Ingresar'}
+        </button>
       </div>
     </div>
   );
